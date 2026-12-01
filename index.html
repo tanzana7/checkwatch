@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<!--
+  CheckWatch（見張りタイマー）使い方：
+  1. ページを開くと、1周分（初期設定120秒＝2:00）の表示で待機します。「スタート」を押すとタイマーが始まり、繰り返し回り続けます。
+  2. カメラ確認の直前（初期設定5秒前）から画面が赤く点滅します。点滅が始まる秒数は設定で変更できます。ずれたときは「2分タイマーを始める」ボタンを押すと、タイマーが最初から始まります（一度押すとボタンは「再び始める」表示になります）。
+  3. 下部の「停止」ボタンを押すと一時停止します。もう一度押す（表示は「再開」）と、止めたところから続きが再開します。
+  4. 右上の⚙から1周の長さと、赤くなる秒数を変更できます（例：周期121秒＝2分1秒）。音は鳴りません。
+-->
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no">
+<title>CheckWatch 見張りタイマー｜自動車学校の2分アラート</title>
+<meta name="description" content="自動車学校のオンライン学科で約2分おきに来るカメラ確認に合わせる、2分周期のアラートタイマー。残り時間が少なくなると画面が赤く点滅して知らせます。">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<meta property="og:title" content="CheckWatch 見張りタイマー｜自動車学校の2分アラート">
+<meta property="og:description" content="自動車学校のオンライン学科で約2分おきに来るカメラ確認に合わせる、2分周期のアラートタイマー。残り時間が少なくなると画面が赤く点滅して知らせます。">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://shimmering-daifuku-abf502.netlify.app">
+<style>
+  :root {
+    --bg: #1b2430;
+    --text: #e8edf2;
+    --sub: #8a97a5;
+    --card: #232e3c;
+    --accent: #3d7ea6;
+    --ok: #2e6f5e;
+    --soon: #b3691e;
+    --over: #a83232;
+    --radius: 16px;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; padding: 0; height: 100%;
+    font-family: -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif;
+    background: var(--bg); color: var(--text);
+    overscroll-behavior: none;
+    touch-action: manipulation;
+  }
+  body {
+    display: flex; flex-direction: column; min-height: 100dvh;
+    transition: background-color 0.4s;
+  }
+  /* 状態別テーマ */
+  body.state-idle  { --bg: #1b2430; }
+  body.state-run   { --bg: #1b2430; }
+  body.state-soon  { --bg: #4a1414; }
+
+  /* まもなく表示は背景を点滅させる（赤→通常色を0.5秒ごとに切替） */
+  @keyframes soonBlink {
+    0% { background-color: #4a1414; }
+    50% { background-color: #1b2430; }
+    100% { background-color: #4a1414; }
+  }
+  body.state-soon { animation: soonBlink 1s steps(1, end) infinite; }
+  @media (prefers-reduced-motion: reduce) {
+    body.state-soon { animation: none; }
+  }
+
+  #tapArea {
+    flex: 1;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    gap: 8px;
+    padding: 24px 16px;
+    user-select: none; -webkit-user-select: none;
+  }
+  .badge {
+    font-size: 13px; letter-spacing: 0.12em;
+    color: var(--sub); text-transform: uppercase;
+  }
+  #mainTime {
+    font-size: clamp(72px, 22vw, 120px);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.05;
+    transition: color 0.3s;
+  }
+  body.state-soon #mainTime { color: #ff6b6b; }
+  #subText {
+    font-size: 17px; color: var(--text); opacity: 0.85;
+    margin-top: 4px;
+  }
+  #elapsed {
+    font-size: 13px; color: var(--sub);
+    font-variant-numeric: tabular-nums;
+  }
+  #message {
+    min-height: 22px; font-size: 14px; color: var(--sub);
+    margin-top: 10px; text-align: center;
+  }
+  /* プログレスリング */
+  #ringWrap { margin-top: 6px; }
+  svg#ring { display: block; }
+  #ring .track { stroke: rgba(255,255,255,0.10); }
+  #ring .bar {
+    stroke: var(--accent); transition: stroke 0.3s;
+    transform: rotate(-90deg); transform-origin: center;
+  }
+  body.state-soon #ring .bar { stroke: var(--over); }
+
+  /* タイマー再始動の専用ボタン（計測中のみ表示） */
+  #restartZone {
+    padding: 12px 16px calc(16px + env(safe-area-inset-bottom));
+  }
+  #restartBtn {
+    width: 100%;
+    padding: 22px 16px;
+    font-size: 20px; font-weight: 700;
+    color: #fff; background: var(--accent);
+    border: none; border-radius: var(--radius);
+  }
+  #restartBtn:active { transform: scale(0.98); }
+
+  #pauseZone {
+    padding: 4px 16px 0;
+  }
+  #pauseBtn {
+    width: 100%;
+    padding: 16px;
+    font-size: 15px; font-weight: 600;
+    color: #ffb3b3; background: transparent;
+    border: 2px solid var(--over);
+    border-radius: var(--radius);
+  }
+  #pauseBtn:active { background: rgba(168,50,50,0.25); transform: scale(0.98); }
+
+  /* スタートボタン領域（計測中はJSで非表示にする） */
+  #startZone {
+    padding: 12px 16px calc(16px + env(safe-area-inset-bottom));
+  }
+  #startBtn {
+    width: 100%;
+    padding: 20px;
+    font-size: 18px; font-weight: 700;
+    color: var(--primary-foreground, #fff);
+    background: var(--ok);
+    border: none; border-radius: var(--radius);
+  }
+  #startBtn:active { transform: scale(0.98); }
+
+  #settingsBtn {
+    position: fixed; top: calc(8px + env(safe-area-inset-top)); right: 12px;
+    background: none; border: none; color: var(--sub);
+    font-size: 20px; padding: 8px; cursor: pointer;
+  }
+  #settingsPanel {
+    display: none;
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,0.55);
+    align-items: stretch; justify-content: flex-end;
+    z-index: 10;
+  }
+  #settingsPanel.open { display: flex; }
+  .panel {
+    background: var(--card); border-radius: var(--radius) 0 0 var(--radius);
+    padding: 24px; width: min(320px, 88vw); height: 100%;
+    overflow-y: auto;
+  }
+  .panel h2 { margin: 0 0 12px; font-size: 16px; }
+  .panel label { display: flex; align-items: center; gap: 10px; font-size: 14px; }
+  .panel input {
+    width: 90px; padding: 10px; font-size: 17px;
+    background: var(--bg); color: var(--text);
+    border: 1px solid var(--sub); border-radius: 10px;
+  }
+  .panel .actions { margin-top: 18px; display: flex; gap: 10px; justify-content: flex-end; }
+  .panel button {
+    padding: 10px 18px; border: none; border-radius: 10px;
+    font-size: 14px; font-weight: 600; cursor: pointer;
+  }
+  .panel .save { background: var(--accent); color: #fff; }
+  .panel .cancel { background: transparent; color: var(--sub); border: 1px solid var(--sub); }
+  .panel small { display: block; margin-top: 10px; color: var(--sub); font-size: 11px; line-height: 1.5; }
+
+  /* 利用規約ボタンとパネル */
+  #termsZone { padding: 0 16px calc(14px + env(safe-area-inset-bottom)); text-align: center; }
+  #termsBtn {
+    background: none; border: none; cursor: pointer;
+    color: var(--sub); font-size: 12px; text-decoration: underline;
+    padding: 6px 8px;
+  }
+  #termsPanel {
+    display: none;
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,0.55);
+    align-items: center; justify-content: center;
+    z-index: 10; padding: 16px;
+  }
+  #termsPanel.open { display: flex; }
+  .termsCard {
+    background: var(--card); border-radius: var(--radius);
+    padding: 24px; width: min(480px, 94vw); max-height: 84dvh;
+    overflow-y: auto;
+  }
+  .termsCard h2 { margin: 0 0 12px; font-size: 16px; }
+  .termsCard p { margin: 0 0 10px; font-size: 13px; line-height: 1.8; color: var(--text); opacity: 0.9; }
+  .termsCard .actions { margin-top: 16px; display: flex; justify-content: flex-end; }
+  .termsCard .actions button {
+    padding: 10px 18px; border: none; border-radius: 10px;
+    font-size: 14px; font-weight: 600; cursor: pointer;
+    background: var(--accent); color: #fff;
+  }
+</style>
+</head>
+<body class="state-idle">
+
+<button id="settingsBtn" aria-label="設定">⚙</button>
+
+<div id="tapArea">
+  <div class="badge" id="stateBadge">待機中</div>
+  <div id="mainTime">--:--</div>
+  <div id="subText">スタートを押してください</div>
+  <div id="elapsed">経過 0秒</div>
+  <div id="ringWrap">
+    <svg id="ring" width="150" height="150" viewBox="0 0 100 100" aria-hidden="true">
+      <circle class="track" cx="50" cy="50" r="44" fill="none" stroke-width="6"/>
+      <circle class="bar" id="ringBar" cx="50" cy="50" r="44" fill="none" stroke-width="6"
+              stroke-linecap="round" stroke-dasharray="276.46" stroke-dashoffset="0"/>
+    </svg>
+  </div>
+  <div id="message"></div>
+</div>
+
+<div id="pauseZone" style="display:none">
+  <button id="pauseBtn">停止</button>
+</div>
+
+<div id="restartZone" style="display:none">
+  <button id="restartBtn">2分タイマーを始める</button>
+</div>
+
+<div id="startZone">
+  <button id="startBtn">スタート</button>
+</div>
+
+<div id="termsZone">
+  <button id="termsBtn">利用規約・免責事項</button>
+</div>
+
+<div id="termsPanel">
+  <div class="termsCard">
+    <h2>利用規約・免責事項</h2>
+    <p>本ツールは、一定周期で表示が切り替わるシンプルなタイマーです。</p>
+    <p>表示される周期やタイミングは目安であり、実際の確認間隔と一致することを保証するものではありません。</p>
+    <p>本ツールの利用は、利用者ご自身の責任でお願いします。利用によって生じたいかなる不利益・損害（受講の不成立などを含みます）についても、作者は責任を負いかねますので、あらかじめご了承ください。</p>
+    <p>ご利用の自動車学校の受講規則は、各自でご確認ください。</p>
+    <div class="actions">
+      <button id="termsCloseBtn">閉じる</button>
+    </div>
+  </div>
+</div>
+
+<div id="settingsPanel">
+  <div class="panel">
+    <h2>設定</h2>
+    <label>周期（秒）
+      <input id="periodInput" type="number" inputmode="numeric" min="1" max="3600" step="1">
+    </label>
+    <small>1周の長さです。デフォルトは120秒（2分）。講座側の間隔に合わせて、121秒（2分1秒）のようにずらすこともできます。値は端末に保存されます。</small>
+    <label style="margin-top:16px">赤くなる残り秒数
+      <input id="warnInput" type="number" inputmode="numeric" min="0" max="300" step="1">
+    </label>
+    <small>残り時間がこの秒数以下になると画面が赤く点滅します。デフォルトは5秒。0にすると点滅しません。値は端末に保存されます。</small>
+    <div class="actions">
+      <button class="cancel" id="cancelBtn">キャンセル</button>
+      <button class="save" id="saveBtn">保存</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  var LS_KEY = 'checkwatch.period.v2';
+  var LS_WARN_KEY = 'checkwatch.warn.v1';
+  var DEFAULT_PERIOD = 120; // 秒（2分）
+  var DEFAULT_WARN = 5; // カメラ確認の何秒前から赤表示にするか（初期値）
+
+  // ---- 状態 ----
+  var running = false;      // 計測中か
+  var paused = false;       // 一時停止中か
+  var pausedElapsed = 0;    // 一時停止した時点の経過秒
+  var period = loadPeriod(); // 周期（秒）
+  var warnBefore = loadWarn(); // 赤表示になる残り秒数
+  var startTime = 0;        // 現サイクル開始時刻（performance.now ms）
+  var elapsed = 0;          // 現サイクル経過秒（表示用に保持）
+  var rafId = null;
+  var wakeLock = null;
+
+  var lap = 1;              // 現在の周回
+  var restartPressed = false; // このランで再始動ボタンが押されたか（文言の「再び」判定）
+
+  // ---- DOM ----
+  var $ = function (id) { return document.getElementById(id); };
+  var body = document.body;
+  var mainTime = $('mainTime'), subText = $('subText'), elapsedEl = $('elapsed');
+  var badge = $('stateBadge'), message = $('message');
+  var ringBar = $('ringBar');
+  var startZone = $('startZone'), pauseZone = $('pauseZone'), restartZone = $('restartZone');
+  var startBtn = $('startBtn'), pauseBtn = $('pauseBtn'), restartBtn = $('restartBtn');
+  var settingsPanel = $('settingsPanel'), periodInput = $('periodInput'), warnInput = $('warnInput');
+  var tapArea = $('tapArea');
+
+  var RING_LEN = 2 * Math.PI * 44; // 276.46
+
+  function loadPeriod() {
+    try {
+      var v = parseInt(localStorage.getItem(LS_KEY), 10);
+      if (isFinite(v) && v >= 1 && v <= 3600) return v;
+    } catch (e) {}
+    return DEFAULT_PERIOD;
+  }
+  function savePeriod(v) {
+    try { localStorage.setItem(LS_KEY, String(v)); } catch (e) {}
+  }
+  function loadWarn() {
+    try {
+      var v = parseInt(localStorage.getItem(LS_WARN_KEY), 10);
+      if (isFinite(v) && v >= 0 && v <= 300) return v;
+    } catch (e) {}
+    return DEFAULT_WARN;
+  }
+  function saveWarn(v) {
+    try { localStorage.setItem(LS_WARN_KEY, String(v)); } catch (e) {}
+  }
+
+  // ---- 表示ユーティリティ ----
+  function fmt(seconds) {
+    var s = Math.max(0, Math.ceil(seconds)); // 残りは切り上げで M:SS
+    return Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2);
+  }
+  function setState(cls) {
+    body.classList.remove('state-idle', 'state-run', 'state-soon');
+    body.classList.add(cls);
+  }
+
+  // ---- メインループ ----
+  function tick() {
+    if (!running) return;
+    var now = performance.now();
+    var el = (now - startTime) / 1000;
+
+    // 自動で次の周へ（タップがなくてもタイマーは回り続ける）
+    while (el >= period) {
+      startTime += period * 1000;
+      el -= period;
+      lap++;
+    }
+    elapsed = el;
+    var remain = period - el;
+
+    mainTime.textContent = fmt(remain);
+    elapsedEl.textContent = '経過 ' + Math.floor(el) + '秒 ・ ' + lap + '周目';
+    message.textContent = '';
+    ringBar.style.strokeDashoffset = String(RING_LEN * (1 - Math.min(1, Math.max(0, remain / period))));
+    ringBar.style.visibility = 'visible';
+
+    if (remain <= warnBefore) {
+      // 確認の直前だけ赤表示。周回が進めば自動で通常表示に戻る
+      setState('state-soon');
+      subText.textContent = 'まもなくカメラ確認';
+    } else {
+      setState('state-run');
+      subText.textContent = 'あと約 ' + fmt(remain) + ' でカメラ確認の見込み';
+    }
+    rafId = requestAnimationFrame(tick);
+  }
+
+  function startLoop() {
+    cancelAnimationFrame(rafId);
+    rafId = requestAnimationFrame(tick);
+  }
+
+  // ---- Wake Lock ----
+  function requestWakeLock() {
+    if (!('wakeLock' in navigator)) return;
+    navigator.wakeLock.request('screen').then(function (wl) {
+      wakeLock = wl;
+      wl.addEventListener('release', function () { wakeLock = null; });
+    }).catch(function () { /* 失敗してもアプリは続行 */ });
+  }
+  function releaseWakeLock() {
+    if (wakeLock) {
+      try { wakeLock.release(); } catch (e) {}
+      wakeLock = null;
+    }
+  }
+  // 復帰時に再取得
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'visible' && running && !paused) requestWakeLock();
+  });
+
+  // ---- 操作1：タイマー再始動（専用ボタン） ----
+  function updateRestartLabel() {
+    restartBtn.textContent = restartPressed ? '2分タイマーを再び始める' : '2分タイマーを始める';
+  }
+  function restartCycle() {
+    if (!running) return;
+    restartPressed = true;
+    updateRestartLabel();
+    if (paused) {
+      paused = false;
+      pauseBtn.textContent = '停止';
+      badge.textContent = '見張り中';
+      requestWakeLock();
+    }
+    lap = 1;
+    startTime = performance.now();
+    message.textContent = '';
+    setState('state-run');
+    startLoop();
+  }
+  restartBtn.addEventListener('click', restartCycle);
+  // ダブルタップズーム等を防ぐ
+  document.addEventListener('dblclick', function (e) { e.preventDefault(); });
+  document.addEventListener('gesturestart', function (e) { e.preventDefault(); });
+
+  // ---- 操作2：一時停止／再開（単押しトグル） ----
+  function pauseTimer() {
+    paused = true;
+    pausedElapsed = elapsed;
+    cancelAnimationFrame(rafId); rafId = null;
+    releaseWakeLock();
+    pauseBtn.textContent = '再開';
+    badge.textContent = '一時停止中';
+    subText.textContent = '一時停止中です';
+    // mainTime・経過・リングは最後の描画のまま凍結する
+  }
+  function resumeTimer() {
+    paused = false;
+    startTime = performance.now() - pausedElapsed * 1000;
+    pauseBtn.textContent = '停止';
+    badge.textContent = '見張り中';
+    requestWakeLock();
+    startLoop();
+  }
+  pauseBtn.addEventListener('click', function () {
+    if (!running) return;
+    if (paused) resumeTimer(); else pauseTimer();
+  });
+
+  // ---- スタート ----
+  function startTimer() {
+    running = true;
+    lap = 1;
+    restartPressed = false;
+    updateRestartLabel();
+    startTime = performance.now();
+    message.textContent = '';
+    badge.textContent = '見張り中';
+    paused = false;
+    pauseBtn.textContent = '停止';
+    pauseZone.style.display = '';
+    restartZone.style.display = '';
+    startZone.style.display = 'none';
+    setState('state-run');
+    requestWakeLock();
+    startLoop();
+  }
+  startBtn.addEventListener('click', startTimer);
+
+  // ページを開いた直後はスタート待ち（周期分を表示して待機する）
+  mainTime.textContent = fmt(period);
+
+  // ---- 利用規約パネル ----
+  var termsPanel = $('termsPanel');
+  $('termsBtn').addEventListener('click', function () {
+    termsPanel.classList.add('open');
+  });
+  $('termsCloseBtn').addEventListener('click', function () {
+    termsPanel.classList.remove('open');
+  });
+  termsPanel.addEventListener('click', function (e) {
+    if (e.target === termsPanel) termsPanel.classList.remove('open');
+  });
+
+  // ---- 設定 ----
+  $('settingsBtn').addEventListener('click', function () {
+    periodInput.value = period;
+    warnInput.value = warnBefore;
+    settingsPanel.classList.add('open');
+  });
+  $('cancelBtn').addEventListener('click', function () {
+    settingsPanel.classList.remove('open');
+  });
+  $('saveBtn').addEventListener('click', function () {
+    var v = parseInt(periodInput.value, 10);
+    if (isFinite(v) && v >= 1 && v <= 3600) {
+      period = v;
+      savePeriod(v);
+    } else {
+      periodInput.value = period;
+    }
+    var w = parseInt(warnInput.value, 10);
+    if (isFinite(w) && w >= 0 && w <= 300) {
+      warnBefore = w;
+      saveWarn(w);
+    } else {
+      warnInput.value = warnBefore;
+    }
+    // スタート待ちの間は、待機表示も新しい周期に合わせる
+    if (!running) mainTime.textContent = fmt(period);
+    settingsPanel.classList.remove('open');
+  });
+})();
+</script>
+</body>
+</html>
