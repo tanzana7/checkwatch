@@ -7,7 +7,7 @@
 
 ## 開く
 
-https://shimmering-daifuku-abf502.netlify.app
+https://checkwatch.netlify.app
 
 ブラウザで開くだけで使えます（インストール不要）。
 
