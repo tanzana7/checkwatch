@@ -2,7 +2,7 @@
 <!--
   CheckWatch（見張りタイマー）使い方：
   1. ページを開くと、1周分（初期設定120秒＝2:00）の表示で待機します。「スタート」を押すとタイマーが始まり、繰り返し回り続けます。
-  2. カメラ確認の直前（初期設定5秒前）から画面が赤く点滅します。点滅が始まる秒数は設定で変更できます。ずれたときは「2分タイマーを始める」ボタンを押すと、タイマーが最初から始まります（一度押すとボタンは「再び始める」表示になります）。
+  2. カメラ確認の直前（初期設定10秒前）から画面が赤く点滅します。点滅が始まる秒数は設定で変更できます。ずれたときは「2分タイマーを始める」ボタンを押すと、タイマーが最初から始まります（一度押すとボタンは「再び始める」表示になります）。
   3. 下部の「停止」ボタンを押すと一時停止します。もう一度押す（表示は「再開」）と、止めたところから続きが再開します。
   4. 右上の⚙から1周の長さと、赤くなる秒数を変更できます（例：周期121秒＝2分1秒）。音は鳴りません。
 -->
@@ -127,12 +127,12 @@
   #pauseBtn {
     width: 100%;
     padding: 16px;
-    font-size: 15px; font-weight: 600;
-    color: #ffb3b3; background: transparent;
-    border: 2px solid var(--over);
+    font-size: 16px; font-weight: 700;
+    color: #1b2430; background: #f0a840;
+    border: 2px solid #f0a840;
     border-radius: var(--radius);
   }
-  #pauseBtn:active { background: rgba(168,50,50,0.25); transform: scale(0.98); }
+  #pauseBtn:active { background: #d18f2a; transform: scale(0.98); }
 
   /* スタートボタン領域（計測中はJSで非表示にする） */
   #startZone {
@@ -270,7 +270,7 @@
     <label style="margin-top:16px">赤くなる残り秒数
       <input id="warnInput" type="number" inputmode="numeric" min="0" max="300" step="1">
     </label>
-    <small>残り時間がこの秒数以下になると画面が赤く点滅します。デフォルトは5秒。0にすると点滅しません。値は端末に保存されます。</small>
+    <small>残り時間がこの秒数以下になると画面が赤く点滅します。デフォルトは10秒。0にすると点滅しません。値は端末に保存されます。</small>
     <div class="actions">
       <button class="cancel" id="cancelBtn">キャンセル</button>
       <button class="save" id="saveBtn">保存</button>
@@ -285,7 +285,7 @@
   var LS_KEY = 'checkwatch.period.v2';
   var LS_WARN_KEY = 'checkwatch.warn.v1';
   var DEFAULT_PERIOD = 120; // 秒（2分）
-  var DEFAULT_WARN = 5; // カメラ確認の何秒前から赤表示にするか（初期値）
+  var DEFAULT_WARN = 10; // カメラ確認の何秒前から赤表示にするか（初期値）
 
   // ---- 状態 ----
   var running = false;      // 計測中か
