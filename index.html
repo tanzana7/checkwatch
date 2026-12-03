@@ -26,6 +26,20 @@
 <meta name="twitter:title" content="CheckWatch 見張りタイマー｜自動車学校の2分アラート">
 <meta name="twitter:description" content="自動車学校のオンライン学科で約2分おきに来るカメラ確認に合わせる、2分周期のアラートタイマー。残り時間が少なくなると画面が赤く点滅して知らせます。">
 <meta name="twitter:image" content="https://checkwatch.netlify.app/assets/ogp.png">
+<link rel="canonical" href="https://checkwatch.netlify.app/">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "WebApplication",
+  "name": "CheckWatch 見張りタイマー",
+  "url": "https://checkwatch.netlify.app/",
+  "applicationCategory": "UtilitiesApplication",
+  "operatingSystem": "Any",
+  "browserRequirements": "Requires JavaScript",
+  "description": "自動車学校のオンライン学科で約2分おきに来るカメラ確認に合わせる、2分周期のアラートタイマー。残り時間が少なくなると画面が赤く点滅して知らせます。",
+  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "JPY" }
+}
+</script>
 <style>
   :root {
     --bg: #1b2430;
@@ -210,6 +224,18 @@
     font-size: 14px; font-weight: 600; cursor: pointer;
     background: var(--accent); color: #fff;
   }
+
+  /* このツールについて（説明・使い方） */
+  #aboutZone {
+    max-width: 560px; margin: 4px auto 0;
+    padding: 18px 20px calc(22px + env(safe-area-inset-bottom));
+    color: var(--sub); font-size: 12.5px; line-height: 1.9;
+  }
+  #aboutZone h1 { font-size: 14px; color: var(--text); margin: 0 0 8px; }
+  #aboutZone h2 { font-size: 13px; color: var(--text); margin: 16px 0 6px; }
+  #aboutZone p { margin: 0 0 8px; }
+  #aboutZone ol { margin: 0; padding-left: 20px; }
+  #aboutZone li { margin-bottom: 4px; }
 </style>
 </head>
 <body class="state-idle">
@@ -246,6 +272,19 @@
 <div id="termsZone">
   <button id="termsBtn">利用規約・免責事項</button>
 </div>
+
+<section id="aboutZone">
+  <h1>CheckWatch｜自動車学校のオンライン学科・カメラ確認用タイマー</h1>
+  <p>自動車学校のオンライン学科では、受講中に約2分おきにカメラ確認（撮影）が行われます。CheckWatchは、その確認のタイミングに合わせるための2分周期のアラートタイマーです。残り10秒になると画面全体が赤く点滅するので、メモや教科書を見ていても確認のタイミングに気付けます。無料・登録不要で、ブラウザで開くだけで使えます。</p>
+  <h2>使い方</h2>
+  <ol>
+    <li>タイマーを別端末（PCやスマホ）のブラウザで開いて用意します。</li>
+    <li>1回目の撮影までは集中して画面を見ます。撮影されたらタイマーをスタートすると、確認の周期とタイミングが合います。</li>
+    <li>画面が赤く点滅したら、学科の画面を見ます。</li>
+    <li>小テストなどでタイミングがずれたら、「停止」で一時停止して調整します。</li>
+    <li>設定（⚙）で、タイマーの周期と点滅が始まる秒数を変更できます。確認の間隔が2分ではない学校でも使えます。</li>
+  </ol>
+</section>
 
 <div id="termsPanel">
   <div class="termsCard">
